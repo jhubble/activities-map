@@ -1,6 +1,6 @@
 import fs from 'fs';
 import * as turf from '@turf/turf';
-import tokml from 'tokml';
+import { toKML } from '@placemarkio/tokml';
 import RBush from 'rbush';
 
 export interface SpatialAnalysisResult {
@@ -302,6 +302,6 @@ export async function getSpatialAnalysis(
     const finalFC = turf.featureCollection(finalFeatures);
     return {
         geoJSON: finalFC,
-        kml: tokml(finalFC, { name: 'name' })
+        kml: toKml(finalFC, { name: 'name' })
     };
 }
