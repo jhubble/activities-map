@@ -321,6 +321,8 @@ app.get('/process', async (request: Request, response: Response) => {
 			tiles: opts.tiles,
 			geoJson: hullGeoJsonFileName,
 			rateLimitReached: data.rateLimitReached,
+			rateLimitWaitMinutes: data.rateLimitWaitMinutes,
+			remainingCalls: data.remainingCalls,
 			statsUrl
 		});
 		response.send(html);
@@ -446,7 +448,9 @@ app.get('/stats', async (request: Request, response: Response) => {
 			types,
 			buckets,
 			dayBuckets,
-			rateLimitReached: data.rateLimitReached
+			rateLimitReached: data.rateLimitReached,
+			rateLimitWaitMinutes: data.rateLimitWaitMinutes,
+			remainingCalls: data.remainingCalls
 		}, getDaysInMonth, metersToMiles);
 
 		response.send(html);

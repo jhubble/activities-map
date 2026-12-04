@@ -64,6 +64,10 @@ export class StravaService {
 		return Math.max(0, Math.ceil(this.apiResetMinutes - elapsedMinutes));
 	}
 
+	public getRemainingCalls(): number {
+		return Math.max(0, this.maxTracks - this.called);
+	}
+
 	public getCacheFileFromActivity(activity: { id: number | string }): string {
 		return path.join(this.cacheDir, `${activity.id}.json`);
 	}
@@ -367,11 +371,13 @@ export class StravaService {
 
 			activityProcessCounts.noDataTracks = (activityProcessCounts.noDataTracks || 0) + noDataTracks;
 			const rateLimitReached = this.isRateLimitReached();
+			const rateLimitWaitMinutes = rateLimitReached ? this.getRetryWaitMinutes() : 0;
+			const remainingCalls = this.getRemainingCalls();
 			progress?.('Activity data loaded. Preparing results…');
 			activityProcessCounts.rateLimitReached = rateLimitReached;
 
 			const kmlTrack = printKml.head("tracks") + trackData + printKml.tail(config.default_latitude, config.default_longitude);
-			return { activities, kmlTrack, activityProcessCounts, rateLimitReached };
+			return { activities, kmlTrack, activityProcessCounts, rateLimitReached, rateLimitWaitMinutes, remainingCalls };
 		} catch (e) {
 			logger.error("Error in getStuff:", e);
 		}
