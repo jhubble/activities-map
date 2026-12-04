@@ -11,7 +11,7 @@ stravaCreds.json
 cache/
 out/
 logs/
-creds/
+creds/creds.json
 
 # misc
 .DS_Store
