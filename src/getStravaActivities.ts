@@ -59,6 +59,11 @@ export class StravaService {
 		return this.called >= this.maxTracks;
 	}
 
+	public getRetryWaitMinutes(): number {
+		const elapsedMinutes = (Date.now() - this.calledTime) / (1000 * 60);
+		return Math.max(0, Math.ceil(this.apiResetMinutes - elapsedMinutes));
+	}
+
 	public getCacheFileFromActivity(activity: { id: number | string }): string {
 		return path.join(this.cacheDir, `${activity.id}.json`);
 	}
@@ -116,7 +121,7 @@ export class StravaService {
 		logger.info("Page:", page, "activities:", trackList.length, "from:", fromStamp, "to:", toStamp);
 		this.checkAPIInterval();
 		if (this.isRateLimitReached()) {
-			logger.warn(`Stopping activity-list pagination at the configured API call limit (${this.maxTracks})`);
+			logger.warn(`Stopping activity-list pagination at the configured API call limit (${this.maxTracks}). Retry in ~${this.getRetryWaitMinutes()} minute(s).`);
 			return trackList;
 		}
 		try {
@@ -174,7 +179,7 @@ export class StravaService {
 		if (!stream) {
 			if (this.called >= this.maxTracks) {
 				this.skipped++;
-				logger.warn(`Skipping download for ${id} because calls (${this.called}) reached limit (${this.maxTracks})`);
+				logger.warn(`Skipping download for ${id} because calls (${this.called}) reached limit (${this.maxTracks}). Retry in ~${this.getRetryWaitMinutes()} minute(s).`);
 			} else if (!activity.upload_id && (!activity.start_latlng || !activity.start_latlng.length)) {
 				this.skipped++;
 				logger.warn(`Not downloading ${id} (${activity.name}) because no start_latlng`);
