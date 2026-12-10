@@ -11,15 +11,19 @@ Show activities from Strava (or others...) on a map
 
 3. Copy the configuration from [https://www.strava.com/settings/api](https://www.strava.com/settings/api)
 
-4. copy straveCreds.json.example to stravaCreds.json
+4. Copy `creds/creds.json.example` to `creds/creds.json`
 
-5. Enter the strava token client_id and client_secret in straveCreds.json
+5. Enter the Strava token `client_id` and `client_secret` in `creds/creds.json`
 
 6. Start the app
 
     npm start
 
-7. Starting the app will open in the browser. You can open on your own at http://localhost:8080
+   Or, to start the app and open it in your browser automatically:
+
+    npm run startpage
+
+7. Open http://localhost:8080 in your browser (if not opened automatically).
 
 8. On the first screen, select "Auth with Strava". This will bring you to Strava Auth.
 
@@ -33,7 +37,7 @@ If you have a large number of activities, you may need to run multiple times to 
 
 You can also generate maps solely from cached data without hiting Strava.
 
-config.mjs has additional configuration parameters that can be modified.
+`src/config.ts` has additional configuration parameters that can be modified.
 
 ## Viewing map
 
