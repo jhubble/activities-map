@@ -22,6 +22,7 @@ export class StravaService {
 	private tolerance: number;
 	private called = 0;
 	private skipped = 0;
+	private rateLimitedCalls = 0;
 	private calledTime = Date.now();
 	private tokens: Record<string | number, string> = {};
 	public readonly activityTypes = config.activity_types;
@@ -51,6 +52,7 @@ export class StravaService {
 		if (calledInterval > this.apiResetMinutes) {
 			logger.info("Restarting API call count");
 			this.called = 0;
+			this.rateLimitedCalls = 0;
 			this.calledTime = Date.now();
 		}
 	}
@@ -183,6 +185,7 @@ export class StravaService {
 		if (!stream) {
 			if (this.called >= this.maxTracks) {
 				this.skipped++;
+				this.rateLimitedCalls++;
 				logger.warn(`Skipping download for ${id} because calls (${this.called}) reached limit (${this.maxTracks}). Retry in ~${this.getRetryWaitMinutes()} minute(s).`);
 			} else if (!activity.upload_id && (!activity.start_latlng || !activity.start_latlng.length)) {
 				this.skipped++;
@@ -372,7 +375,7 @@ export class StravaService {
 			activityProcessCounts.noDataTracks = (activityProcessCounts.noDataTracks || 0) + noDataTracks;
 			const rateLimitReached = this.isRateLimitReached();
 			const rateLimitWaitMinutes = rateLimitReached ? this.getRetryWaitMinutes() : 0;
-			const remainingCalls = this.getRemainingCalls();
+			const remainingCalls = this.rateLimitedCalls;
 			progress?.('Activity data loaded. Preparing results…');
 			activityProcessCounts.rateLimitReached = rateLimitReached;
 

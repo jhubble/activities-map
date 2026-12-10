@@ -154,7 +154,7 @@ export function renderMapHtml({
   const rateLimitNotice = rateLimitReached
     ? `<div class="alert alert-warning" style="margin: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
         <div>
-          <strong>Notice:</strong> Strava API rate limit reached (${remainingCalls} call(s) remaining). Downloaded tracks were cached. Wait ~${rateLimitWaitMinutes} minute(s) before retrying to continue downloading additional tracks.
+          <strong>Notice:</strong> Strava API rate limit reached (${remainingCalls} call(s) still needed). Downloaded tracks were cached. Wait ~${rateLimitWaitMinutes} minute(s) before retrying to continue downloading additional tracks.
         </div>
         <button type="button" class="btn btn-secondary" onclick="window.location.reload()">Retry</button>
        </div>`
@@ -307,7 +307,7 @@ export function renderStatsHtml(data: StatsTemplateData, getDaysInMonth: (m: str
   const rateLimitNotice = rateLimitReached
     ? `<div class="alert alert-warning" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
         <div>
-          <strong>Notice:</strong> Strava API rate limit reached (${remainingCalls} call(s) remaining). Wait ~${rateLimitWaitMinutes} minute(s) before retrying to continue fetching activities.
+          <strong>Notice:</strong> Strava API rate limit reached (${remainingCalls} call(s) still needed). Wait ~${rateLimitWaitMinutes} minute(s) before retrying to continue fetching activities.
         </div>
         <button type="button" class="btn btn-secondary" onclick="window.location.reload()">Retry</button>
        </div>`
