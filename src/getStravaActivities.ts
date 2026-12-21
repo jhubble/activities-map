@@ -108,8 +108,12 @@ export class StravaService {
 					'Authorization': `Bearer ${token}`,
 				},
 			});
+			logger.info(`Strava API response ${response.status} for ${endpoint}`);
 			return response.data;
 		} catch (error: any) {
+			if (axios.isAxiosError(error) && error.response) {
+				logger.info(`Strava API response ${error.response.status} for ${endpoint}`);
+			}
 			logger.error("Error in callStravaAPI", error?.message || error);
 			if (axios.isAxiosError(error) && error.response?.status === 429) {
 				const body = error.response.data as any;
@@ -386,6 +390,8 @@ export class StravaService {
 					logger.error("Unable to backup old cache file:", e);
 				}
 				await writeFile(cacheListFile, JSON.stringify(payload, null, 1), 'utf8');
+			} else {
+				logger.info(`Using cached activity list (${payload.length} activities); not calling Strava to fetch the activities list.`);
 			}
 
 			logger.info("Number of activities available:", payload.length);
@@ -606,12 +612,21 @@ export const getAuthURL = (post: string = "code"): string => {
 
 export const getAuthToken = async (code: string): Promise<{ access_token: string; athleteID: number | null }> => {
 	logger.info("Exchanging auth code with Strava");
-	const response = await axios.post('https://www.strava.com/oauth/token', {
-		client_id: config.client_id,
-		client_secret: config.client_secret,
-		code: code,
-		grant_type: 'authorization_code'
-	});
+	let response;
+	try {
+		response = await axios.post('https://www.strava.com/oauth/token', {
+			client_id: config.client_id,
+			client_secret: config.client_secret,
+			code: code,
+			grant_type: 'authorization_code'
+		});
+		logger.info(`Strava OAuth token response ${response.status}`);
+	} catch (error: any) {
+		if (axios.isAxiosError(error) && error.response) {
+			logger.info(`Strava OAuth token response ${error.response.status}`);
+		}
+		throw error;
+	}
 
 	const { access_token } = response.data;
 	const athleteID = await getCurrentAthleteId(access_token);
@@ -631,6 +646,7 @@ export async function getCurrentAthleteId(accessToken: string): Promise<number |
 				'Content-Type': 'application/json'
 			}
 		});
+		logger.info(`Strava API response ${response.status} for athlete`);
 
 		if (!response.ok) {
 			throw new Error(`HTTP error! status: ${response.status}`);
