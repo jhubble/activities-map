@@ -19,7 +19,7 @@ function initializeFormState() {
 	const pageToken = tokenInput?.value || '';
 	const savedToken = localStorage.getItem('stravaToken');
 	restoreFormData(form);
-	initializeDateRangePicker(form);
+	initializeDatePickers(form);
 	if (tokenInput) {
 		tokenInput.value = pageToken || savedToken || tokenInput.value;
 		if (tokenInput.value) {
@@ -74,29 +74,31 @@ function initializeFormState() {
 	});
 }
 
-function initializeDateRangePicker(form) {
-	const openButton = form.querySelector('#openDateRange');
-	const dialog = form.querySelector('#dateRangeDialog');
-	const startDate = form.querySelector('#rangeStartDate');
-	const endDate = form.querySelector('#rangeEndDate');
-	const fromField = form.querySelector('[name="fromStamp"]');
-	const toField = form.querySelector('[name="toStamp"]');
-	if (!openButton || !dialog || !startDate || !endDate || !fromField || !toField) return;
+function initializeDatePickers(form) {
+	form.querySelectorAll('[data-date-picker]').forEach((picker) => {
+		const targetName = picker.dataset.datePicker;
+		const field = form.querySelector(`[name="${targetName}"]`);
+		const button = form.querySelector(`[data-date-picker-button="${targetName}"]`);
+		if (!field || !button) return;
 
-	openButton.addEventListener('click', () => {
-		startDate.value = fromField.value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || '';
-		endDate.value = toField.value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || '';
-		dialog.showModal();
-	});
-	form.querySelector('#cancelDateRange').addEventListener('click', () => dialog.close());
-	form.querySelector('#applyDateRange').addEventListener('click', () => {
-		if (!startDate.value || !endDate.value || startDate.value > endDate.value) return;
-		const localStart = new Date(`${startDate.value}T00:00:00`);
-		const [year, month, day] = endDate.value.split('-').map(Number);
-		const localEnd = new Date(year, month - 1, day + 1, 0, 0, 0, 0);
-		fromField.value = localStart.toISOString();
-		toField.value = new Date(localEnd.getTime() - 1).toISOString();
-		dialog.close();
+		picker.value = field.value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || '';
+		button.addEventListener('click', () => {
+			try {
+				picker.showPicker();
+			} catch (_error) {
+				picker.click();
+			}
+		});
+		picker.addEventListener('change', () => {
+			if (!picker.value) return;
+			if (picker.dataset.endOfDay === 'true') {
+				const [year, month, day] = picker.value.split('-').map(Number);
+				field.value = new Date(new Date(year, month - 1, day + 1).getTime() - 1).toISOString();
+			} else {
+				field.value = new Date(`${picker.value}T00:00:00`).toISOString();
+			}
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+		});
 	});
 }
 
