@@ -19,6 +19,7 @@ function initializeFormState() {
 	const pageToken = tokenInput?.value || '';
 	const savedToken = localStorage.getItem('stravaToken');
 	restoreFormData(form);
+	initializeDatePickers(form);
 	if (tokenInput) {
 		tokenInput.value = pageToken || savedToken || tokenInput.value;
 		if (tokenInput.value) {
@@ -70,6 +71,27 @@ function initializeFormState() {
 				window.clearInterval(statusTimer);
 				showProcessingStatus(`Unable to finish: ${error.message}. Please try again.`);
 			});
+	});
+}
+
+function initializeDatePickers(form) {
+	const datePickers = form.querySelectorAll('input[type="date"][data-target]');
+	datePickers.forEach((picker) => {
+		const field = form.querySelector(`[name="${picker.dataset.target}"]`);
+		if (!field) return;
+
+		const syncPicker = () => {
+			const match = field.value.match(/^(\d{4}-\d{2}-\d{2})/);
+			picker.value = match ? match[1] : '';
+		};
+		syncPicker();
+		field.addEventListener('input', syncPicker);
+		picker.addEventListener('change', () => {
+			if (!picker.value) return;
+			const endOfDay = picker.dataset.endOfDay === 'true';
+			field.value = `${picker.value}T${endOfDay ? '23:59:59' : '00:00:00'}`;
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+		});
 	});
 }
 
