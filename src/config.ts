@@ -57,6 +57,10 @@ const config: AppConfig = {
   // interval in minutes when the API counter resets
   API_RESET_TIME: 15,
 
+  // Stop the current job after this many consecutive Strava HTTP 500 responses.
+  // A successful API response resets the consecutive error count.
+  max_consecutive_server_errors: 3,
+
   // Different types of activities to download
   // Key is the name that will appear in form
   // The value is an array of different strava event types

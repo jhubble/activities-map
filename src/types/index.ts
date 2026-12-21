@@ -10,6 +10,7 @@ export interface AppConfig {
   output_dir: string;
   max_tracks_at_a_time: number;
   API_RESET_TIME: number;
+  max_consecutive_server_errors: number;
   activity_types: Record<string, string[] | null>;
   client_id?: string | number;
   client_secret?: string;

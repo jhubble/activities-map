@@ -9,6 +9,22 @@ import axios from 'axios';
 import path from 'path';
 import type { StravaActivity, StravaStream, ActivityFilterCounts, GetStuffOptions, GetStuffResult } from './types/index.js';
 
+const getApiErrorDetails = (error: unknown): string => {
+	if (!axios.isAxiosError(error)) return error instanceof Error ? error.message : String(error);
+	const status = error.response?.status ?? 'no HTTP response';
+	const code = error.code || 'no error code';
+	let body = '';
+	if (error.response?.data !== undefined) {
+		try {
+			body = JSON.stringify(error.response.data);
+		} catch {
+			body = String(error.response.data);
+		}
+	}
+	if (body.length > 2000) body = `${body.slice(0, 2000)}… [truncated]`;
+	return `status=${status}; code=${code}; message=${error.message}${body ? `; response=${body}` : ''}`;
+};
+
 /*
  * StravaService
  * Encapsulates Strava API interactions, rate limiting, and activity cache management
@@ -17,6 +33,7 @@ import type { StravaActivity, StravaStream, ActivityFilterCounts, GetStuffOption
 export class StravaService {
 	private maxTracks: number;
 	private apiResetMinutes: number;
+	private maxConsecutiveServerErrors: number;
 	private cacheDir: string;
 	private outputDir: string;
 	private tolerance: number;
@@ -24,6 +41,8 @@ export class StravaService {
 	private skipped = 0;
 	private rateLimitedCalls = 0;
 	private rateLimitMessage = '';
+	private consecutiveServerErrors = 0;
+	private processingAborted = false;
 	private calledTime = Date.now();
 	private tokens: Record<string | number, string> = {};
 	public readonly activityTypes = config.activity_types;
@@ -31,6 +50,7 @@ export class StravaService {
 	constructor(customConfig = config) {
 		this.maxTracks = customConfig.max_tracks_at_a_time || 550;
 		this.apiResetMinutes = customConfig.API_RESET_TIME || 15;
+		this.maxConsecutiveServerErrors = customConfig.max_consecutive_server_errors || 3;
 		this.cacheDir = customConfig.cache_dir;
 		this.outputDir = customConfig.output_dir;
 		this.tolerance = customConfig.tolerance || 0.6;
@@ -83,7 +103,6 @@ export class StravaService {
 	}
 
 	public async callStravaAPI(token: string | undefined, endpoint: string, opts?: Record<string, any>): Promise<any> {
-		logger.debug("callStravaAPI with token:", token);
 		const params = new URLSearchParams();
 		if (opts) {
 			for (const [key, value] of Object.entries(opts)) {
@@ -95,6 +114,9 @@ export class StravaService {
 
 		const queryString = params.toString();
 		const url = `https://www.strava.com/api/v3/${endpoint}${queryString ? `?${queryString}` : ''}`;
+		if (this.processingAborted) {
+			throw Object.assign(new Error('This job stopped after repeated Strava HTTP 500 responses.'), { abortProcessing: true });
+		}
 		this.checkAPIInterval();
 		if (this.rateLimitMessage || this.called >= this.maxTracks) {
 			throw Object.assign(new Error(this.rateLimitMessage || 'Configured Strava API request limit reached.'), { rateLimited: true });
@@ -108,13 +130,21 @@ export class StravaService {
 					'Authorization': `Bearer ${token}`,
 				},
 			});
+			this.consecutiveServerErrors = 0;
 			logger.info(`Strava API response ${response.status} for ${endpoint}`);
 			return response.data;
 		} catch (error: any) {
-			if (axios.isAxiosError(error) && error.response) {
-				logger.info(`Strava API response ${error.response.status} for ${endpoint}`);
+			logger.error(`Strava API request failed for ${endpoint}: ${getApiErrorDetails(error)}`);
+			if (axios.isAxiosError(error) && error.response?.status === 500) {
+				this.consecutiveServerErrors++;
+				if (this.consecutiveServerErrors >= this.maxConsecutiveServerErrors) {
+					this.processingAborted = true;
+					logger.error(`Aborting this job after ${this.consecutiveServerErrors} consecutive Strava HTTP 500 responses.`);
+					throw Object.assign(error, { abortProcessing: true });
+				}
+				throw Object.assign(error, { recoverableServerError: true });
 			}
-			logger.error("Error in callStravaAPI", error?.message || error);
+			if (this.processingAborted) throw Object.assign(error, { abortProcessing: true });
 			if (axios.isAxiosError(error) && error.response?.status === 429) {
 				const body = error.response.data as any;
 				this.rateLimitMessage = typeof body === 'string' ? body : (body?.message || body?.errors?.map((item: any) => item.message || item.resource).join('; ') || error.message || 'Rate limit exceeded');
@@ -146,7 +176,6 @@ export class StravaService {
 		stopAtKnownIds?: Set<number>;
 		progress?: (message: string) => void;
 	} = {}): Promise<StravaActivity[]> {
-		logger.debug("getTrackListPage, token:", token);
 		logger.info("Page:", page, "activities:", trackList.length, "from:", fromStamp, "to:", toStamp);
 		this.checkAPIInterval();
 		if (this.isRateLimitReached()) {
@@ -180,7 +209,7 @@ export class StravaService {
 				});
 			}
 		} catch (e) {
-			logger.error("ERROR getting activity list page:", e);
+			logger.error(`Error getting activity list page ${page}: ${getApiErrorDetails(e)}`);
 			if ((e as any)?.rateLimited) return trackList;
 		}
 		return trackList;
@@ -232,7 +261,7 @@ export class StravaService {
 					await writeFile(trackCacheFile, JSON.stringify(stream, null, 1), 'utf8');
 					logger.info("Wrote stream cache file", trackCacheFile);
 				} catch (err) {
-					logger.error(`Failed to fetch stream for ${id}:`, err);
+					logger.error(`Failed to fetch stream for activity ${id} (${activity.name}, ${activityDate}): ${getApiErrorDetails(err)}`);
 					throw err;
 				}
 			}
@@ -284,6 +313,8 @@ export class StravaService {
 		await this.ensureDirectories();
 		this.checkAPIInterval();
 		let noDataTracks = 0;
+		this.consecutiveServerErrors = 0;
+		this.processingAborted = false;
 		const effectiveTolerance = tolerance ?? null;
 
 		if (fromStamp && typeof fromStamp === 'string' && /\D/.test(fromStamp.trim())) {
@@ -335,7 +366,7 @@ export class StravaService {
 					const activity = newPayload[i];
 					const id = activity.id;
 					const oldIndex = payloadMap[id];
-					if (this.isRateLimitReached()) break;
+					if (this.isRateLimitReached() || this.processingAborted) break;
 					if (oldIndex !== undefined) {
 						const oldActivity = payload[oldIndex];
 						if (this.compareTrackMetaData(oldActivity, activity)) {
@@ -344,7 +375,7 @@ export class StravaService {
 							await this.processActivity(activity, token, true, effectiveTolerance ?? undefined, progress);
 						}
 					} else {
-						if (this.isRateLimitReached()) break;
+						if (this.isRateLimitReached() || this.processingAborted) break;
 						logger.info(`Activity "${id}" does not exist in cache. Downloading and adding.`);
 						payload.push(activity);
 						try {
@@ -499,7 +530,7 @@ export class StravaService {
 
 		let processed = 0;
 		for (const activity of desiredActivities) {
-			if (!error && !this.rateLimitMessage) {
+			if (!error && !this.rateLimitMessage && !this.processingAborted) {
 				try {
 					const activityNumber = ++processed;
 					progress?.(`Processing activity ${activityNumber} of ${desiredActivities.length}: ${activity.name}`);
@@ -515,8 +546,16 @@ export class StravaService {
 						logger.warn(`Stopping activity processing after Strava rate limit response. ${this.rateLimitMessage}`);
 						break;
 					}
+					if (e?.recoverableServerError) {
+						logger.warn(`Skipping activity ${activity.id} after a transient Strava HTTP 500; continuing with the next activity.`);
+						continue;
+					}
+					if (e?.abortProcessing) {
+						logger.error(`Stopping activity processing after repeated Strava HTTP 500 responses at activity ${activity.id}.`);
+						break;
+					}
 					if (e?.statusCode !== 404) {
-						logger.error("Error processing activity; throttling future requests:", e);
+						logger.error(`Error processing activity ${activity.id} (${activity.name}, ${activity.start_date_local || activity.start_date || 'unknown date'}); throttling future requests: ${getApiErrorDetails(e)}`);
 						error++;
 					}
 				}
