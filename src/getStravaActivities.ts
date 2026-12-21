@@ -131,6 +131,7 @@ export class StravaService {
 		trackList = [],
 		fromStamp = 0,
 		toStamp = Math.ceil(Date.now() / 1000),
+		stopAtKnownIds,
 		progress
 	}: {
 		token?: string;
@@ -138,6 +139,7 @@ export class StravaService {
 		trackList?: StravaActivity[];
 		fromStamp?: number;
 		toStamp?: number;
+		stopAtKnownIds?: Set<number>;
 		progress?: (message: string) => void;
 	} = {}): Promise<StravaActivity[]> {
 		logger.debug("getTrackListPage, token:", token);
@@ -155,13 +157,20 @@ export class StravaService {
 				page: page
 			});
 			if (payload && Array.isArray(payload) && payload.length) {
-				trackList.push(...payload);
+				const knownBoundary = stopAtKnownIds ? payload.findIndex((activity: StravaActivity) => stopAtKnownIds.has(activity.id)) : -1;
+				const newActivities = knownBoundary >= 0 ? payload.slice(0, knownBoundary) : payload;
+				trackList.push(...newActivities);
 				progress?.(`Downloaded ${trackList.length} activities from Strava…`);
+				if (knownBoundary >= 0) {
+					logger.info(`Reached cached activity ${payload[knownBoundary].id} on page ${page}; stopping newer-activity pagination.`);
+					return trackList;
+				}
 				trackList = await this.getTrackListPage({
 					page: page + 1,
 					trackList: trackList,
 					fromStamp: fromStamp,
 					toStamp: toStamp,
+					stopAtKnownIds,
 					token: token,
 					progress
 				});
@@ -184,6 +193,7 @@ export class StravaService {
 		this.checkAPIInterval();
 
 		const id = activity.id;
+		const activityDate = activity.start_date_local || activity.start_date || 'unknown date';
 		const trackCacheFile = this.getCacheFileFromActivity(activity);
 		logger.debug("track cache file", trackCacheFile);
 		let stream: StravaStream | null = null;
@@ -209,6 +219,7 @@ export class StravaService {
 				logger.warn(`Not downloading ${id} (${activity.name}) because no start_latlng`);
 			} else {
 				progress?.(`Downloading GPS data for ${activity.name}…`);
+				logger.info(`Fetching activity ${id} (${activity.name}) dated ${activityDate}`);
 				try {
 					stream = await this.callStravaAPI(token, `activities/${activity.id}/streams`, {
 						keys: "time,distance,latlng",
@@ -362,7 +373,10 @@ export class StravaService {
 						logger.error("Could not parse start_date for last timestamp", e);
 					}
 				}
-				payload = await this.getTrackListPage({ token, trackList: payload, fromStamp: last, progress });
+				const cachedActivities = payload;
+				const knownIds = new Set(cachedActivities.map(activity => activity.id));
+				payload = await this.getTrackListPage({ token, trackList: [], fromStamp: last, stopAtKnownIds: knownIds, progress });
+				payload.push(...cachedActivities);
 				payload.sort((a, b) => b.start_date_local.localeCompare(a.start_date_local));
 				payload = payload.filter((e, i, a) => e?.id !== a[i - 1]?.id);
 

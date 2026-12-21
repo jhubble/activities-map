@@ -302,6 +302,6 @@ export async function getSpatialAnalysis(
     const finalFC = turf.featureCollection(finalFeatures);
     return {
         geoJSON: finalFC,
-        kml: toKML(finalFC, { name: 'name' })
+        kml: toKML(finalFC)
     };
 }
