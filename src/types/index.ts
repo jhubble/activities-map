@@ -96,4 +96,7 @@ export interface GetStuffResult {
   kmlTrack: string;
   activityProcessCounts: ActivityFilterCounts;
   rateLimitReached?: boolean;
+  rateLimitWaitMinutes?: number;
+  remainingCalls?: number;
+  rateLimitMessage?: string;
 }

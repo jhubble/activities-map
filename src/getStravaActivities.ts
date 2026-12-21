@@ -23,6 +23,7 @@ export class StravaService {
 	private called = 0;
 	private skipped = 0;
 	private rateLimitedCalls = 0;
+	private rateLimitMessage = '';
 	private calledTime = Date.now();
 	private tokens: Record<string | number, string> = {};
 	public readonly activityTypes = config.activity_types;
@@ -53,12 +54,13 @@ export class StravaService {
 			logger.info("Restarting API call count");
 			this.called = 0;
 			this.rateLimitedCalls = 0;
+			this.rateLimitMessage = '';
 			this.calledTime = Date.now();
 		}
 	}
 
 	public isRateLimitReached(): boolean {
-		return this.called >= this.maxTracks;
+		return Boolean(this.rateLimitMessage) || this.called >= this.maxTracks;
 	}
 
 	public getRetryWaitMinutes(): number {
@@ -69,6 +71,8 @@ export class StravaService {
 	public getRemainingCalls(): number {
 		return Math.max(0, this.maxTracks - this.called);
 	}
+
+	public getRateLimitMessage(): string { return this.rateLimitMessage; }
 
 	public getCacheFileFromActivity(activity: { id: number | string }): string {
 		return path.join(this.cacheDir, `${activity.id}.json`);
@@ -91,6 +95,12 @@ export class StravaService {
 
 		const queryString = params.toString();
 		const url = `https://www.strava.com/api/v3/${endpoint}${queryString ? `?${queryString}` : ''}`;
+		this.checkAPIInterval();
+		if (this.rateLimitMessage || this.called >= this.maxTracks) {
+			throw Object.assign(new Error(this.rateLimitMessage || 'Configured Strava API request limit reached.'), { rateLimited: true });
+		}
+		this.called += 1;
+		logger.info(`Strava API request ${this.called}/${this.maxTracks} in current ${this.apiResetMinutes}-minute interval: ${endpoint}`);
 
 		try {
 			const response = await axios.get(url, {
@@ -101,6 +111,13 @@ export class StravaService {
 			return response.data;
 		} catch (error: any) {
 			logger.error("Error in callStravaAPI", error?.message || error);
+			if (axios.isAxiosError(error) && error.response?.status === 429) {
+				const body = error.response.data as any;
+				this.rateLimitMessage = typeof body === 'string' ? body : (body?.message || body?.errors?.map((item: any) => item.message || item.resource).join('; ') || error.message || 'Rate limit exceeded');
+				this.rateLimitedCalls = 1;
+				logger.error(`Strava API returned HTTP 429; stopping further requests. Rate limit message: ${this.rateLimitMessage}`);
+				throw Object.assign(error, { rateLimited: true, rateLimitMessage: this.rateLimitMessage });
+			}
 			if (axios.isAxiosError(error) && error.response && error.response.status === 401) {
 				logger.error("Access token expired or invalid. Refresh token required.");
 			}
@@ -131,7 +148,6 @@ export class StravaService {
 			return trackList;
 		}
 		try {
-			this.called += 1;
 			const payload = await this.callStravaAPI(token, "athlete/activities", {
 				after: fromStamp,
 				before: toStamp,
@@ -152,6 +168,7 @@ export class StravaService {
 			}
 		} catch (e) {
 			logger.error("ERROR getting activity list page:", e);
+			if ((e as any)?.rateLimited) return trackList;
 		}
 		return trackList;
 	}
@@ -183,7 +200,7 @@ export class StravaService {
 		}
 
 		if (!stream) {
-			if (this.called >= this.maxTracks) {
+			if (this.isRateLimitReached()) {
 				this.skipped++;
 				this.rateLimitedCalls++;
 				logger.warn(`Skipping download for ${id} because calls (${this.called}) reached limit (${this.maxTracks}). Retry in ~${this.getRetryWaitMinutes()} minute(s).`);
@@ -192,8 +209,6 @@ export class StravaService {
 				logger.warn(`Not downloading ${id} (${activity.name}) because no start_latlng`);
 			} else {
 				progress?.(`Downloading GPS data for ${activity.name}…`);
-				this.called++;
-				logger.debug(`API Calls made: ${this.called}`);
 				try {
 					stream = await this.callStravaAPI(token, `activities/${activity.id}/streams`, {
 						keys: "time,distance,latlng",
@@ -305,6 +320,7 @@ export class StravaService {
 					const activity = newPayload[i];
 					const id = activity.id;
 					const oldIndex = payloadMap[id];
+					if (this.isRateLimitReached()) break;
 					if (oldIndex !== undefined) {
 						const oldActivity = payload[oldIndex];
 						if (this.compareTrackMetaData(oldActivity, activity)) {
@@ -313,6 +329,7 @@ export class StravaService {
 							await this.processActivity(activity, token, true, effectiveTolerance ?? undefined, progress);
 						}
 					} else {
+						if (this.isRateLimitReached()) break;
 						logger.info(`Activity "${id}" does not exist in cache. Downloading and adding.`);
 						payload.push(activity);
 						try {
@@ -380,7 +397,7 @@ export class StravaService {
 			activityProcessCounts.rateLimitReached = rateLimitReached;
 
 			const kmlTrack = printKml.head("tracks") + trackData + printKml.tail(config.default_latitude, config.default_longitude);
-			return { activities, kmlTrack, activityProcessCounts, rateLimitReached, rateLimitWaitMinutes, remainingCalls };
+			return { activities, kmlTrack, activityProcessCounts, rateLimitReached, rateLimitWaitMinutes, remainingCalls, rateLimitMessage: this.rateLimitMessage };
 		} catch (e) {
 			logger.error("Error in getStuff:", e);
 		}
@@ -461,8 +478,8 @@ export class StravaService {
 		}
 
 		let processed = 0;
-		await Promise.all(desiredActivities.map(async (activity) => {
-			if (!error) {
+		for (const activity of desiredActivities) {
+			if (!error && !this.rateLimitMessage) {
 				try {
 					const activityNumber = ++processed;
 					progress?.(`Processing activity ${activityNumber} of ${desiredActivities.length}: ${activity.name}`);
@@ -474,13 +491,17 @@ export class StravaService {
 					}
 				} catch (e: any) {
 					this.skipped++;
+					if (e?.rateLimited) {
+						logger.warn(`Stopping activity processing after Strava rate limit response. ${this.rateLimitMessage}`);
+						break;
+					}
 					if (e?.statusCode !== 404) {
 						logger.error("Error processing activity; throttling future requests:", e);
 						error++;
 					}
 				}
 			}
-		}));
+		}
 
 		activityProcessCounts.skipped = this.skipped;
 		activityProcessCounts.noDataTracks = noDataTracks;

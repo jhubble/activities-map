@@ -323,6 +323,7 @@ app.get('/process', async (request: Request, response: Response) => {
 			rateLimitReached: data.rateLimitReached,
 			rateLimitWaitMinutes: data.rateLimitWaitMinutes,
 			remainingCalls: data.remainingCalls,
+			rateLimitMessage: data.rateLimitMessage,
 			statsUrl
 		});
 		response.send(html);
@@ -450,7 +451,8 @@ app.get('/stats', async (request: Request, response: Response) => {
 			dayBuckets,
 			rateLimitReached: data.rateLimitReached,
 			rateLimitWaitMinutes: data.rateLimitWaitMinutes,
-			remainingCalls: data.remainingCalls
+			remainingCalls: data.remainingCalls,
+			rateLimitMessage: data.rateLimitMessage
 		}, getDaysInMonth, metersToMiles);
 
 		response.send(html);
