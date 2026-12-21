@@ -44,8 +44,7 @@ interface OptionConfigObject {
 	key?: string;
 	default?: any;
 	note?: string;
-	datePicker?: boolean;
-	datePickerEndOfDay?: boolean;
+	dateRangeButton?: boolean;
 }
 
 type OptionConfig = any[] | string | OptionConfigObject;
@@ -55,8 +54,8 @@ const OPTIONS: Record<string, OptionConfig> = {
 	checkForNewer: [true, false],
 	includePrivate: [false, true],
 	refresh: { values: [false, true], note: 'Re-read all metadata and reload those that are changed' },
-	fromStamp: { default: `${new Date().getFullYear()}-01-01`, datePicker: true, note: "Optional calendar picker; you can also type a date or Unix timestamp." },
-	toStamp: { datePicker: true, datePickerEndOfDay: true, note: "Optional calendar picker; you can also type a date or Unix timestamp." },
+	fromStamp: { default: `${new Date().getFullYear()}-01-01` },
+	toStamp: { dateRangeButton: true },
 	center_lat: { name: "Center Latitude", key: "location_center_lat", default: config.default_latitude },
 	center_lng: { name: "Center Longitude", key: "location_center_long", default: config.default_longitude },
 	lat_dist: { name: "Latitude distance", key: "location_distance_lat", default: config.location_distance_lat },
@@ -99,16 +98,23 @@ const processOption = (optionKey: string, optionValue: OptionConfig): string => 
 			return outputArrayValues(optionKey, optionValue.values, optionValue.name, optionValue.note);
 		} else {
 			const inputKey = optionValue.key || optionKey;
-			const datePicker = optionValue.datePicker
-				? `<div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
-					<label for="${escapeHtml(inputKey)}Picker" class="note">Choose a date</label>
-					<input type="date" id="${escapeHtml(inputKey)}Picker" class="form-control" aria-label="Choose ${escapeHtml(optionValue.name || optionKey)} date" data-target="${escapeHtml(inputKey)}" data-end-of-day="${optionValue.datePickerEndOfDay ? 'true' : 'false'}">
-				</div>`
+			const dateRangeButton = optionValue.dateRangeButton
+				? `<button type="button" class="btn btn-secondary" id="openDateRange">Choose date range</button>
+				<dialog id="dateRangeDialog" style="border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow-lg);">
+					<div class="form-grid">
+						<div class="form-group"><label for="rangeStartDate">Start date</label><input type="date" id="rangeStartDate" class="form-control"></div>
+						<div class="form-group"><label for="rangeEndDate">End date</label><input type="date" id="rangeEndDate" class="form-control"></div>
+					</div>
+					<div style="display: flex; justify-content: flex-end; gap: 8px;">
+						<button type="button" class="btn btn-secondary" id="cancelDateRange">Cancel</button>
+						<button type="button" class="btn btn-primary" id="applyDateRange">Apply</button>
+					</div>
+				</dialog>`
 				: '';
 			return `<div class="form-group">
 				<label for="${escapeHtml(inputKey)}">${escapeHtml(optionValue.name || optionKey)}</label>
 				<input type="text" id="${escapeHtml(inputKey)}" class="form-control" name="${escapeHtml(inputKey)}" value="${escapeHtml(optionValue.default || '')}">
-				${datePicker}
+				${dateRangeButton}
 				${optionValue.note ? `<span class="note">${escapeHtml(optionValue.note)}</span>` : ''}
 			</div>`;
 		}
