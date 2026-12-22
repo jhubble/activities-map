@@ -217,6 +217,24 @@ export function renderMapHtml({
         text-decoration: underline;
         cursor: pointer;
       }
+      .hull-table-wrap {
+        overflow-x: auto;
+        margin-top: 6px;
+      }
+      .hull-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+      }
+      .hull-table th,
+      .hull-table td {
+        padding: 4px 8px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .hull-table th {
+        white-space: nowrap;
+      }
     </style>
 </head>
 <body>
@@ -228,9 +246,16 @@ export function renderMapHtml({
       ${rateLimitNotice}
       ${hullSummaries ? `<details class="card" style="margin-bottom: 14px;">
         <summary style="cursor: pointer; font-weight: 600;">Tracks included: ${trackCount ?? 0} · Hulls identified (${hullCount ?? hullSummaries.length})</summary>
-        ${hullSummaries.length ? `<ul style="margin-bottom: 0;">
-          ${hullSummaries.map(hull => `<li style="margin-top: 8px;"><button type="button" class="hull-list-item" data-hull-id="${escapeHtml(hull.id)}">Area Component ${escapeHtml(hull.id)}</button> — Area: ${hull.areaSqMi.toFixed(2)} sq mi; Tracks: ${hull.trackCount}; Total distance: ${hull.distanceMi.toFixed(2)} mi${hull.containedWithin.length ? `; Fully contained within ${hull.containedWithin.map(escapeHtml).join(', ')}` : ''}${hull.intersectsWith.length ? `; Intersects with ${hull.intersectsWith.map(escapeHtml).join(', ')}` : ''}</li>`).join('')}
-        </ul>` : '<p style="margin-bottom: 0;">No hulls identified.</p>'}
+        ${hullSummaries.length ? `<div class="hull-table-wrap"><table class="hull-table">
+          <thead><tr><th>Hull</th><th>Area (sq mi)</th><th>Tracks</th><th>Distance (mi)</th><th>Relationship</th></tr></thead>
+          <tbody>${hullSummaries.map(hull => {
+            const relationships = [
+              hull.containedWithin.length ? `Fully contained within ${hull.containedWithin.join(', ')}` : '',
+              hull.intersectsWith.length ? `Intersects with ${hull.intersectsWith.join(', ')}` : ''
+            ].filter(Boolean).join('; ') || 'Independent';
+            return `<tr><td><button type="button" class="hull-list-item" data-hull-id="${escapeHtml(hull.id)}">Area Component ${escapeHtml(hull.id)}</button></td><td>${hull.areaSqMi.toFixed(2)}</td><td>${hull.trackCount}</td><td>${hull.distanceMi.toFixed(2)}</td><td>${escapeHtml(relationships)}</td></tr>`;
+          }).join('')}</tbody>
+        </table></div>` : '<p style="margin-bottom: 0; font-size: 0.85rem;">No hulls identified.</p>'}
       </details>` : ''}
       <div id="mapinfo">Loading tracks...</div>
       <div id="map"></div>
