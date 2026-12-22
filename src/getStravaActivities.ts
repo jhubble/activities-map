@@ -71,7 +71,12 @@ export class StravaService {
 		const calledInterval = (Date.now() - this.calledTime) / (1000 * 60);
 		logger.debug("Minutes since called count started ", calledInterval);
 		if (calledInterval > this.apiResetMinutes) {
-			logger.info("Restarting API call count");
+			const previousCallCount = this.called;
+			const hadRateLimitState = Boolean(this.rateLimitMessage);
+			logger.info(
+				`Resetting Strava API request window because ${calledInterval.toFixed(2)} minutes elapsed, exceeding the configured ${this.apiResetMinutes}-minute interval. ` +
+				`Previous window: ${previousCallCount}/${this.maxTracks} requests; clearing HTTP 429 state: ${hadRateLimitState ? 'yes' : 'no'}.`
+			);
 			this.called = 0;
 			this.rateLimitedCalls = 0;
 			this.rateLimitMessage = '';

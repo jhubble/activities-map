@@ -62,6 +62,10 @@ function initializeFormState() {
 				pollingActive = false;
 				window.clearInterval(statusTimer);
 				document.getElementById('processingStatus')?.remove();
+				const pageParams = new URLSearchParams(params);
+				pageParams.delete('jobId');
+				const pageUrl = `${actionUrl.pathname}?${pageParams.toString()}`;
+				window.history.pushState({}, '', pageUrl);
 				document.open();
 				document.write(html);
 				document.close();
