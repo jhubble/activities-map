@@ -216,9 +216,8 @@ export function renderMapHtml({
         <a href="${escapeHtml(statsUrl)}" class="btn btn-secondary">View Stats</a>
       </div>
       ${rateLimitNotice}
-      ${trackCount !== undefined && hullCount !== undefined ? `<div class="alert alert-info" role="status">Tracks included: ${trackCount} · Hulls identified: ${hullCount}</div>` : ''}
       ${hullSummaries ? `<details class="card" style="margin-bottom: 14px;">
-        <summary style="cursor: pointer; font-weight: 600;">Hulls identified (${hullSummaries.length})</summary>
+        <summary style="cursor: pointer; font-weight: 600;">Tracks included: ${trackCount ?? 0} · Hulls identified (${hullCount ?? hullSummaries.length})</summary>
         ${hullSummaries.length ? `<ul style="margin-bottom: 0;">
           ${hullSummaries.map(hull => `<li style="margin-top: 8px;"><strong>Area Component ${escapeHtml(hull.id)}</strong> — Area: ${hull.areaSqMi.toFixed(2)} sq mi; Tracks: ${hull.trackCount}; Total distance: ${hull.distanceMi.toFixed(2)} mi</li>`).join('')}
         </ul>` : '<p style="margin-bottom: 0;">No hulls identified.</p>'}
