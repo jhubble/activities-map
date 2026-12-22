@@ -214,7 +214,19 @@ export function renderMapHtml({
         color: var(--link, #1769aa);
         font: inherit;
         font-weight: 600;
-        text-decoration: underline;
+        cursor: pointer;
+      }
+      .hull-list-item:hover,
+      .hull-relation-link:hover { text-decoration: underline; }
+      .hull-relation-links { display: flex; flex-wrap: wrap; gap: 3px; }
+      .hull-relation-link {
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 1px 5px;
+        background: var(--surface, #fff);
+        color: var(--text-main);
+        font: inherit;
+        font-size: 0.8rem;
         cursor: pointer;
       }
       .hull-table-wrap {
@@ -247,13 +259,19 @@ export function renderMapHtml({
       ${hullSummaries ? `<details class="card" style="margin-bottom: 14px;">
         <summary style="cursor: pointer; font-weight: 600;">Tracks included: ${trackCount ?? 0} · Hulls identified (${hullCount ?? hullSummaries.length})</summary>
         ${hullSummaries.length ? `<div class="hull-table-wrap"><table class="hull-table">
-          <thead><tr><th>Hull</th><th>Area (sq mi)</th><th>Tracks</th><th>Distance (mi)</th><th>Relationship</th></tr></thead>
+          <thead><tr><th>Hull</th><th>sq mi</th><th>Tracks</th><th>mi</th><th>Links</th></tr></thead>
           <tbody>${hullSummaries.map(hull => {
-            const relationships = [
-              hull.containedWithin.length ? `Fully contained within ${hull.containedWithin.join(', ')}` : '',
-              hull.intersectsWith.length ? `Intersects with ${hull.intersectsWith.join(', ')}` : ''
-            ].filter(Boolean).join('; ') || 'Independent';
-            return `<tr><td><button type="button" class="hull-list-item" data-hull-id="${escapeHtml(hull.id)}">Area Component ${escapeHtml(hull.id)}</button></td><td>${hull.areaSqMi.toFixed(2)}</td><td>${hull.trackCount}</td><td>${hull.distanceMi.toFixed(2)}</td><td>${escapeHtml(relationships)}</td></tr>`;
+            const tooltip = (target: typeof hull) => `Area ${target.areaSqMi.toFixed(2)} sq mi · ${target.trackCount} tracks · ${target.distanceMi.toFixed(2)} mi`;
+            const relationLink = (id: string, symbol: string, relation: string) => {
+              const target = hullSummaries.find(candidate => candidate.id === id);
+              const detail = target ? tooltip(target) : 'Hull details unavailable';
+              return `<button type="button" class="hull-relation-link" data-hull-id="${escapeHtml(id)}" aria-label="${escapeHtml(`${relation} hull ${id}: ${detail}`)}" title="${escapeHtml(`${relation} · ${detail}`)}">${symbol}${escapeHtml(id)}</button>`;
+            };
+            const relationLinks = [
+              ...hull.containedWithin.map(id => relationLink(id.replace(/^Area Component /, ''), '⊂', 'Contained in')),
+              ...hull.intersectsWith.map(id => relationLink(id.replace(/^Area Component /, ''), '∩', 'Intersects with'))
+            ];
+            return `<tr><td><button type="button" class="hull-list-item" data-hull-id="${escapeHtml(hull.id)}" title="${escapeHtml(tooltip(hull))}" aria-label="Hull ${escapeHtml(hull.id)}: ${escapeHtml(tooltip(hull))}">${escapeHtml(hull.id)}</button></td><td>${hull.areaSqMi.toFixed(2)}</td><td>${hull.trackCount}</td><td>${hull.distanceMi.toFixed(2)}</td><td><div class="hull-relation-links">${relationLinks.join('') || '<span aria-label="No relationships">—</span>'}</div></td></tr>`;
           }).join('')}</tbody>
         </table></div>` : '<p style="margin-bottom: 0; font-size: 0.85rem;">No hulls identified.</p>'}
       </details>` : ''}
