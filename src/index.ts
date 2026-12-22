@@ -304,6 +304,15 @@ app.get('/process', async (request: Request, response: Response) => {
 		const kmlTrack = data.kmlTrack;
 		const trackCount = (kmlTrack.match(/<Placemark\b/g) || []).length;
 		const hullCount = hullsGeoJson?.features.length || 0;
+		const hullSummaries = hullsGeoJson?.features.map(feature => {
+			const properties = feature.properties || {};
+			return {
+				id: String(properties.id ?? ''),
+				areaSqMi: Number(properties.area_sq_mi) || 0,
+				trackCount: Number(properties.track_count) || 0,
+				distanceMi: Number(properties.total_track_mi) || 0
+			};
+		});
 
 		if (!kmlTrack) {
 			response.send('No track data was produced. <a href="javascript:history.back()">Go back</a>');
@@ -337,6 +346,7 @@ app.get('/process', async (request: Request, response: Response) => {
 			geoJson: hullGeoJsonFileName,
 			trackCount,
 			hullCount,
+			hullSummaries,
 			rateLimitReached: data.rateLimitReached,
 			rateLimitWaitMinutes: data.rateLimitWaitMinutes,
 			remainingCalls: data.remainingCalls,

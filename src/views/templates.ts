@@ -132,6 +132,7 @@ export function renderMapHtml({
   geoJson = '',
   trackCount,
   hullCount,
+  hullSummaries,
   rateLimitReached = false,
   rateLimitWaitMinutes = 15,
   remainingCalls = 0,
@@ -145,6 +146,7 @@ export function renderMapHtml({
   geoJson?: string | null;
   trackCount?: number;
   hullCount?: number;
+  hullSummaries?: Array<{ id: string; areaSqMi: number; trackCount: number; distanceMi: number }>;
   rateLimitReached?: boolean;
   rateLimitWaitMinutes?: number;
   remainingCalls?: number;
@@ -215,6 +217,12 @@ export function renderMapHtml({
       </div>
       ${rateLimitNotice}
       ${trackCount !== undefined && hullCount !== undefined ? `<div class="alert alert-info" role="status">Tracks included: ${trackCount} · Hulls identified: ${hullCount}</div>` : ''}
+      ${hullSummaries ? `<details class="card" style="margin-bottom: 14px;">
+        <summary style="cursor: pointer; font-weight: 600;">Hulls identified (${hullSummaries.length})</summary>
+        ${hullSummaries.length ? `<ul style="margin-bottom: 0;">
+          ${hullSummaries.map(hull => `<li style="margin-top: 8px;"><strong>Area Component ${escapeHtml(hull.id)}</strong> — Area: ${hull.areaSqMi.toFixed(2)} sq mi; Tracks: ${hull.trackCount}; Total distance: ${hull.distanceMi.toFixed(2)} mi</li>`).join('')}
+        </ul>` : '<p style="margin-bottom: 0;">No hulls identified.</p>'}
+      </details>` : ''}
       <div id="mapinfo">Loading tracks...</div>
       <div id="map"></div>
     </div>
