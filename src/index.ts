@@ -312,7 +312,8 @@ app.get('/process', async (request: Request, response: Response) => {
 				trackCount: Number(properties.track_count) || 0,
 				distanceMi: Number(properties.total_track_mi) || 0,
 			relationship: String(properties.relationship ?? ''),
-			relatedTo: Array.isArray(properties.related_to) ? properties.related_to.map(String) : []
+				containedWithin: Array.isArray(properties.contained_within) ? properties.contained_within.map(String) : [],
+				intersectsWith: Array.isArray(properties.intersects_with) ? properties.intersects_with.map(String) : []
 			};
 		});
 

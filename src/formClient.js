@@ -88,6 +88,7 @@ function initializeDatePickers(form) {
 		picker.value = field.value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || '';
 		button.addEventListener('click', () => {
 			try {
+				picker.focus({ preventScroll: true });
 				picker.showPicker();
 			} catch (_error) {
 				picker.click();
@@ -95,7 +96,10 @@ function initializeDatePickers(form) {
 		});
 		const closeIfOutside = (event) => {
 			if (!button.parentElement?.contains(event.target)) {
-				picker.blur();
+				window.setTimeout(() => {
+					picker.blur();
+					button.focus({ preventScroll: true });
+				}, 0);
 			}
 		};
 		document.addEventListener('pointerdown', closeIfOutside, true);
@@ -109,7 +113,7 @@ function initializeDatePickers(form) {
 				field.value = new Date(`${picker.value}T00:00:00`).toISOString();
 			}
 			field.dispatchEvent(new Event('input', { bubbles: true }));
-			picker.blur();
+			window.setTimeout(() => picker.blur(), 0);
 		});
 	});
 }

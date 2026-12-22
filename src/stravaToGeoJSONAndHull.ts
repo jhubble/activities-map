@@ -202,7 +202,9 @@ export async function getSpatialAnalysis(
                 total_track_mi: parseFloat(data.totalTrackMiles.toFixed(2)),
                 track_count: data.trackCount,
                 relationship: "Independent",
-                related_to: [] as string[]
+                related_to: [] as string[],
+                contained_within: [] as string[],
+                intersects_with: [] as string[]
             };
 
             hull.bbox = turf.bbox(hull);
@@ -234,13 +236,18 @@ export async function getSpatialAnalysis(
             if (overlaps && hullA.properties && hullB.properties) {
                 if (turf.booleanContains(hullB, hullA)) {
                     hullA.properties.relationship = "Fully Contained";
-                    hullA.properties.related_to.push(`Area Component ${hullB.properties.id}`);
+                    const containingHull = `Area Component ${hullB.properties.id}`;
+                    hullA.properties.related_to.push(containingHull);
+                    hullA.properties.contained_within.push(containingHull);
                     relationshipLog.push(`  🔹 Area Component ${hullA.properties.id} is fully contained within Area Component ${hullB.properties.id}`);
                 } else if (turf.booleanIntersects(hullA, hullB)) {
                     if (hullA.properties.relationship !== "Fully Contained") {
                         hullA.properties.relationship = "Intersects";
                     }
-                    hullA.properties.related_to.push(`Area Component ${hullB.properties.id}`);
+                    const intersectingHull = `Area Component ${hullB.properties.id}`;
+                    hullA.properties.related_to.push(intersectingHull);
+                    hullA.properties.intersects_with.push(intersectingHull);
+                    hullB.properties.intersects_with.push(`Area Component ${hullA.properties.id}`);
                     relationshipLog.push(`  🔸 Area Component ${hullA.properties.id} intersects with Area Component ${hullB.properties.id}`);
                 }
             }
