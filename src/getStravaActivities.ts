@@ -25,6 +25,11 @@ const getApiErrorDetails = (error: unknown): string => {
 	return `status=${status}; code=${code}; message=${error.message}${body ? `; response=${body}` : ''}`;
 };
 
+const getRateLimitWindowStart = (now: number, intervalMinutes: number): number => {
+	const intervalMs = intervalMinutes * 60_000;
+	return Math.floor(now / intervalMs) * intervalMs;
+};
+
 /*
  * StravaService
  * Encapsulates Strava API interactions, rate limiting, and activity cache management
@@ -43,13 +48,14 @@ export class StravaService {
 	private rateLimitMessage = '';
 	private consecutiveServerErrors = 0;
 	private processingAborted = false;
-	private calledTime = Date.now();
+	private calledTime = 0;
 	private tokens: Record<string | number, string> = {};
 	public readonly activityTypes = config.activity_types;
 
 	constructor(customConfig = config) {
 		this.maxTracks = customConfig.max_tracks_at_a_time || 550;
 		this.apiResetMinutes = customConfig.API_RESET_TIME || 15;
+		this.calledTime = getRateLimitWindowStart(Date.now(), this.apiResetMinutes);
 		this.maxConsecutiveServerErrors = customConfig.max_consecutive_server_errors || 3;
 		this.cacheDir = customConfig.cache_dir;
 		this.outputDir = customConfig.output_dir;
@@ -68,19 +74,23 @@ export class StravaService {
 	}
 
 	public checkAPIInterval(): void {
-		const calledInterval = (Date.now() - this.calledTime) / (1000 * 60);
-		logger.debug("Minutes since called count started ", calledInterval);
-		if (calledInterval > this.apiResetMinutes) {
+		const now = Date.now();
+		const currentWindowStart = getRateLimitWindowStart(now, this.apiResetMinutes);
+		const elapsedMinutes = (now - this.calledTime) / 60_000;
+		logger.debug("Minutes since current API window started", elapsedMinutes);
+		if (currentWindowStart !== this.calledTime) {
 			const previousCallCount = this.called;
 			const hadRateLimitState = Boolean(this.rateLimitMessage);
 			logger.info(
-				`Resetting Strava API request window because ${calledInterval.toFixed(2)} minutes elapsed, exceeding the configured ${this.apiResetMinutes}-minute interval. ` +
-				`Previous window: ${previousCallCount}/${this.maxTracks} requests; clearing HTTP 429 state: ${hadRateLimitState ? 'yes' : 'no'}.`
+				`Resetting Strava API request window at the ${this.apiResetMinutes}-minute wall-clock boundary. ` +
+				`Window changed from ${new Date(this.calledTime).toISOString()} to ${new Date(currentWindowStart).toISOString()} ` +
+				`(${elapsedMinutes.toFixed(2)} minutes elapsed); previous window used ${previousCallCount}/${this.maxTracks} requests; ` +
+				`clearing HTTP 429 state: ${hadRateLimitState ? 'yes' : 'no'}.`
 			);
 			this.called = 0;
 			this.rateLimitedCalls = 0;
 			this.rateLimitMessage = '';
-			this.calledTime = Date.now();
+			this.calledTime = currentWindowStart;
 		}
 	}
 
@@ -89,8 +99,8 @@ export class StravaService {
 	}
 
 	public getRetryWaitMinutes(): number {
-		const elapsedMinutes = (Date.now() - this.calledTime) / (1000 * 60);
-		return Math.max(0, Math.ceil(this.apiResetMinutes - elapsedMinutes));
+		const nextWindowStart = this.calledTime + this.apiResetMinutes * 60_000;
+		return Math.max(0, Math.ceil((nextWindowStart - Date.now()) / 60_000));
 	}
 
 	public getRemainingCalls(): number {
