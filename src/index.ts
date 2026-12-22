@@ -104,13 +104,13 @@ const processOption = (optionKey: string, optionValue: OptionConfig): string => 
 					<button type="button" class="btn btn-secondary" style="padding: 8px; min-width: 38px;" aria-label="Choose ${escapeHtml(optionValue.name || optionKey)} date" data-date-picker-button="${escapeHtml(inputKey)}">
 						<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
 					</button>
-					<input type="date" aria-label="Choose ${escapeHtml(optionValue.name || optionKey)} date" data-date-picker="${escapeHtml(inputKey)}" data-end-of-day="${optionValue.datePickerEndOfDay ? 'true' : 'false'}" style="position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none;">
+					<input type="date" aria-label="Choose ${escapeHtml(optionValue.name || optionKey)} date" data-date-picker="${escapeHtml(inputKey)}" data-end-of-day="${optionValue.datePickerEndOfDay ? 'true' : 'false'}" style="position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer;">
 				</span>`
 				: '';
 			return `<div class="form-group">
 				<label for="${escapeHtml(inputKey)}">${escapeHtml(optionValue.name || optionKey)}</label>
 				<div style="display: flex; align-items: center; gap: 6px;">
-					<input type="text" id="${escapeHtml(inputKey)}" class="form-control" name="${escapeHtml(inputKey)}" value="${escapeHtml(optionValue.default || '')}">
+					<input type="text" id="${escapeHtml(inputKey)}" class="form-control" name="${escapeHtml(inputKey)}" value="${escapeHtml(optionValue.default || '')}" style="flex: 1; min-width: 0;">
 					${datePicker}
 				</div>
 				${optionValue.note ? `<span class="note">${escapeHtml(optionValue.note)}</span>` : ''}

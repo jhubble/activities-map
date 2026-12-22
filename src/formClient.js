@@ -88,7 +88,6 @@ function initializeDatePickers(form) {
 		picker.value = field.value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || '';
 		button.addEventListener('click', () => {
 			try {
-				picker.focus({ preventScroll: true });
 				picker.showPicker();
 			} catch (_error) {
 				picker.click();
@@ -98,7 +97,6 @@ function initializeDatePickers(form) {
 			if (!button.parentElement?.contains(event.target)) {
 				window.setTimeout(() => {
 					picker.blur();
-					button.focus({ preventScroll: true });
 				}, 0);
 			}
 		};
