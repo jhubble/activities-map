@@ -207,6 +207,16 @@ export function renderMapHtml({
         align-items: center;
         margin-bottom: 14px;
       }
+      .hull-list-item {
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--link, #1769aa);
+        font: inherit;
+        font-weight: 600;
+        text-decoration: underline;
+        cursor: pointer;
+      }
     </style>
 </head>
 <body>
@@ -219,7 +229,7 @@ export function renderMapHtml({
       ${hullSummaries ? `<details class="card" style="margin-bottom: 14px;">
         <summary style="cursor: pointer; font-weight: 600;">Tracks included: ${trackCount ?? 0} · Hulls identified (${hullCount ?? hullSummaries.length})</summary>
         ${hullSummaries.length ? `<ul style="margin-bottom: 0;">
-          ${hullSummaries.map(hull => `<li style="margin-top: 8px;"><strong>Area Component ${escapeHtml(hull.id)}</strong> — Area: ${hull.areaSqMi.toFixed(2)} sq mi; Tracks: ${hull.trackCount}; Total distance: ${hull.distanceMi.toFixed(2)} mi</li>`).join('')}
+          ${hullSummaries.map(hull => `<li style="margin-top: 8px;"><button type="button" class="hull-list-item" data-hull-id="${escapeHtml(hull.id)}">Area Component ${escapeHtml(hull.id)}</button> — Area: ${hull.areaSqMi.toFixed(2)} sq mi; Tracks: ${hull.trackCount}; Total distance: ${hull.distanceMi.toFixed(2)} mi</li>`).join('')}
         </ul>` : '<p style="margin-bottom: 0;">No hulls identified.</p>'}
       </details>` : ''}
       <div id="mapinfo">Loading tracks...</div>
@@ -229,6 +239,26 @@ export function renderMapHtml({
       const layers = ${serializedLayers};
       var map = L.map('map').setView([${Number(lat)}, ${Number(long)}], 13);
       ${tiles === 'osm' ? osmTiles : ''}
+
+      const hullLayersById = new Map();
+      let hullGeoJsonLayer = null;
+      let pendingHullId = null;
+      let selectedHullLayer = null;
+      function highlightListedHull(id) {
+        const layer = hullLayersById.get(String(id));
+        if (!layer || !hullGeoJsonLayer) {
+          pendingHullId = String(id);
+          return;
+        }
+        if (selectedHullLayer) hullGeoJsonLayer.resetStyle(selectedHullLayer);
+        layer.setStyle({ color: '#ff0000', weight: 5, fillOpacity: 0.7 });
+        layer.bringToFront();
+        selectedHullLayer = layer;
+        map.fitBounds(layer.getBounds(), { padding: [30, 30] });
+      }
+      document.querySelectorAll('[data-hull-id]').forEach(button => {
+        button.addEventListener('click', () => highlightListedHull(button.dataset.hullId));
+      });
 
       const colors = ['red', 'green', 'yellow'];
       let color = 0;
@@ -276,6 +306,9 @@ export function renderMapHtml({
                 };
               },
               onEachFeature: function (feature, layer) {
+                if (layerLabel === 'hull data' && feature.properties?.id !== undefined) {
+                  hullLayersById.set(String(feature.properties.id), layer);
+                }
                 if (feature.properties && feature.properties.name) {
                   layer.bindPopup(feature.properties.name);
                 }
@@ -283,6 +316,10 @@ export function renderMapHtml({
                 layer.on({ click: highlightFeature });
               }
             }).addTo(map);
+            if (layerLabel === 'hull data') {
+              hullGeoJsonLayer = geoJsonLayer;
+              if (pendingHullId !== null) highlightListedHull(pendingHullId);
+            }
           }).catch(function (error) {
             console.error("Error loading geojson layer:", error);
             document.getElementById('mapinfo').textContent = 'Unable to read map data: ' + error.message;
