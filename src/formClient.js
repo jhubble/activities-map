@@ -89,6 +89,11 @@ function initializeDatePickers(form) {
 				picker.click();
 			}
 		});
+		document.addEventListener('pointerdown', (event) => {
+			if (!button.parentElement?.contains(event.target)) {
+				picker.blur();
+			}
+		}, true);
 		picker.addEventListener('change', () => {
 			if (!picker.value) return;
 			if (picker.dataset.endOfDay === 'true') {

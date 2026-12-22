@@ -130,6 +130,8 @@ export function renderMapHtml({
   long = config.default_longitude,
   tiles = 'osm',
   geoJson = '',
+  trackCount,
+  hullCount,
   rateLimitReached = false,
   rateLimitWaitMinutes = 15,
   remainingCalls = 0,
@@ -141,6 +143,8 @@ export function renderMapHtml({
   long?: string | number;
   tiles?: string;
   geoJson?: string | null;
+  trackCount?: number;
+  hullCount?: number;
   rateLimitReached?: boolean;
   rateLimitWaitMinutes?: number;
   remainingCalls?: number;
@@ -210,6 +214,7 @@ export function renderMapHtml({
         <a href="${escapeHtml(statsUrl)}" class="btn btn-secondary">View Stats</a>
       </div>
       ${rateLimitNotice}
+      ${trackCount !== undefined && hullCount !== undefined ? `<div class="alert alert-info" role="status">Tracks included: ${trackCount} · Hulls identified: ${hullCount}</div>` : ''}
       <div id="mapinfo">Loading tracks...</div>
       <div id="map"></div>
     </div>

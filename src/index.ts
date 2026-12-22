@@ -302,6 +302,8 @@ app.get('/process', async (request: Request, response: Response) => {
 		const hulls = showHulls ? await getSpatialAnalysis(fileList, 0.11, tolerance, jobId ? (message) => jobProgress.set(jobId, message) : undefined) : null;
 		const hullsGeoJson = hulls?.geoJSON;
 		const kmlTrack = data.kmlTrack;
+		const trackCount = (kmlTrack.match(/<Placemark\b/g) || []).length;
+		const hullCount = hullsGeoJson?.features.length || 0;
 
 		if (!kmlTrack) {
 			response.send('No track data was produced. <a href="javascript:history.back()">Go back</a>');
@@ -333,6 +335,8 @@ app.get('/process', async (request: Request, response: Response) => {
 			long,
 			tiles: opts.tiles,
 			geoJson: hullGeoJsonFileName,
+			trackCount,
+			hullCount,
 			rateLimitReached: data.rateLimitReached,
 			rateLimitWaitMinutes: data.rateLimitWaitMinutes,
 			remainingCalls: data.remainingCalls,
