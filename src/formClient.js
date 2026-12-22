@@ -89,11 +89,13 @@ function initializeDatePickers(form) {
 				picker.click();
 			}
 		});
-		document.addEventListener('pointerdown', (event) => {
+		const closeIfOutside = (event) => {
 			if (!button.parentElement?.contains(event.target)) {
 				picker.blur();
 			}
-		}, true);
+		};
+		document.addEventListener('pointerdown', closeIfOutside, true);
+		document.addEventListener('click', closeIfOutside, true);
 		picker.addEventListener('change', () => {
 			if (!picker.value) return;
 			if (picker.dataset.endOfDay === 'true') {
@@ -103,6 +105,7 @@ function initializeDatePickers(form) {
 				field.value = new Date(`${picker.value}T00:00:00`).toISOString();
 			}
 			field.dispatchEvent(new Event('input', { bubbles: true }));
+			picker.blur();
 		});
 	});
 }
