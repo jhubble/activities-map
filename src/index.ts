@@ -310,7 +310,9 @@ app.get('/process', async (request: Request, response: Response) => {
 				id: String(properties.id ?? ''),
 				areaSqMi: Number(properties.area_sq_mi) || 0,
 				trackCount: Number(properties.track_count) || 0,
-				distanceMi: Number(properties.total_track_mi) || 0
+				distanceMi: Number(properties.total_track_mi) || 0,
+			relationship: String(properties.relationship ?? ''),
+			relatedTo: Array.isArray(properties.related_to) ? properties.related_to.map(String) : []
 			};
 		});
 
