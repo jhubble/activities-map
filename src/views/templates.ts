@@ -259,6 +259,16 @@ export function renderMapHtml({
       .hull-table th {
         white-space: nowrap;
       }
+      .hull-sort-button {
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .hull-sort-button:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
@@ -272,7 +282,7 @@ export function renderMapHtml({
       ${hullSummaries ? `<details class="card map-overlay">
         <summary style="cursor: pointer; font-weight: 600;">Tracks included: ${trackCount ?? 0} · Hulls identified (${hullCount ?? hullSummaries.length})</summary>
         ${hullSummaries.length ? `<div class="hull-table-wrap"><table class="hull-table">
-          <thead><tr><th>Hull</th><th>sq mi</th><th>Tracks</th><th>mi</th><th>Links</th></tr></thead>
+          <thead><tr><th aria-sort="none"><button type="button" class="hull-sort-button" data-sort-key="0" data-sort-type="number">Hull</button></th><th aria-sort="none"><button type="button" class="hull-sort-button" data-sort-key="1" data-sort-type="number">sq mi</button></th><th aria-sort="none"><button type="button" class="hull-sort-button" data-sort-key="2" data-sort-type="number">Tracks</button></th><th aria-sort="none"><button type="button" class="hull-sort-button" data-sort-key="3" data-sort-type="number">mi</button></th><th aria-sort="none"><button type="button" class="hull-sort-button" data-sort-key="4" data-sort-type="text">Links</button></th></tr></thead>
           <tbody>${hullSummaries.map(hull => {
             const tooltip = (target: typeof hull) => `Area ${target.areaSqMi.toFixed(2)} sq mi · ${target.trackCount} tracks · ${target.distanceMi.toFixed(2)} mi`;
             const relationLink = (id: string, symbol: string, relation: string) => {
@@ -284,7 +294,8 @@ export function renderMapHtml({
               ...hull.containedWithin.map(id => relationLink(id.replace(/^Area Component /, ''), '⊂', 'Contained in')),
               ...hull.intersectsWith.map(id => relationLink(id.replace(/^Area Component /, ''), '∩', 'Intersects with'))
             ];
-            return `<tr><td><button type="button" class="hull-list-item" data-hull-id="${escapeHtml(hull.id)}" title="${escapeHtml(tooltip(hull))}" aria-label="Hull ${escapeHtml(hull.id)}: ${escapeHtml(tooltip(hull))}">${escapeHtml(hull.id)}</button></td><td>${hull.areaSqMi.toFixed(2)}</td><td>${hull.trackCount}</td><td>${hull.distanceMi.toFixed(2)}</td><td><div class="hull-relation-links">${relationLinks.join('') || '<span aria-label="No relationships">—</span>'}</div></td></tr>`;
+            const relationships = [...hull.containedWithin, ...hull.intersectsWith].join(' ');
+            return `<tr><td data-sort-value="${Number(hull.id) || 0}"><button type="button" class="hull-list-item" data-hull-id="${escapeHtml(hull.id)}" title="${escapeHtml(tooltip(hull))}" aria-label="Hull ${escapeHtml(hull.id)}: ${escapeHtml(tooltip(hull))}">${escapeHtml(hull.id)}</button></td><td data-sort-value="${hull.areaSqMi}">${hull.areaSqMi.toFixed(2)}</td><td data-sort-value="${hull.trackCount}">${hull.trackCount}</td><td data-sort-value="${hull.distanceMi}">${hull.distanceMi.toFixed(2)}</td><td data-sort-value="${escapeHtml(relationships)}"><div class="hull-relation-links">${relationLinks.join('') || '<span aria-label="No relationships">—</span>'}</div></td></tr>`;
           }).join('')}</tbody>
         </table></div>` : '<p style="margin-bottom: 0; font-size: 0.85rem;">No hulls identified.</p>'}
       </details>` : ''}
@@ -314,6 +325,28 @@ export function renderMapHtml({
       }
       document.querySelectorAll('[data-hull-id]').forEach(button => {
         button.addEventListener('click', () => highlightListedHull(button.dataset.hullId));
+      });
+      document.querySelectorAll('.hull-sort-button').forEach(button => {
+        button.addEventListener('click', () => {
+          const table = button.closest('table');
+          const body = table?.querySelector('tbody');
+          if (!table || !body) return;
+          const key = button.dataset.sortKey;
+          const direction = table.dataset.sortedBy === key && table.dataset.sortDirection === 'ascending' ? 'descending' : 'ascending';
+          const multiplier = direction === 'ascending' ? 1 : -1;
+          const rows = Array.from(body.querySelectorAll('tr'));
+          rows.sort((left, right) => {
+            const leftValue = left.children[Number(key)]?.dataset.sortValue || '';
+            const rightValue = right.children[Number(key)]?.dataset.sortValue || '';
+            if (button.dataset.sortType === 'number') return (Number(leftValue) - Number(rightValue)) * multiplier;
+            return leftValue.localeCompare(rightValue, undefined, { numeric: true, sensitivity: 'base' }) * multiplier;
+          });
+          rows.forEach(row => body.appendChild(row));
+          table.dataset.sortedBy = key;
+          table.dataset.sortDirection = direction;
+          table.querySelectorAll('th').forEach(header => { header.setAttribute('aria-sort', 'none'); });
+          button.closest('th')?.setAttribute('aria-sort', direction);
+        });
       });
 
       const movablePanel = document.querySelector('.map-overlay');
