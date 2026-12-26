@@ -189,15 +189,6 @@ export function renderMapHtml({
         max-width: 1400px;
         margin: 0 auto;
       }
-      #mapinfo {
-        position: absolute;
-        z-index: 900;
-        right: 12px;
-        top: 10px;
-        margin: 0;
-        font-weight: 600;
-        color: var(--text-main);
-      }
       .map-stage { position: relative; }
       .map-overlay {
         position: absolute;
@@ -213,6 +204,7 @@ export function renderMapHtml({
         background: var(--card-bg);
         box-shadow: var(--shadow-lg);
       }
+      .map-overlay > summary { cursor: move !important; touch-action: none; user-select: none; }
       #map {
         height: 82vh;
         width: 100%;
@@ -220,6 +212,7 @@ export function renderMapHtml({
         box-shadow: var(--shadow-lg);
         border: 1px solid var(--border);
       }
+      #map .leaflet-top.leaflet-left { left: 30px; }
       .nav-bar {
         display: flex;
         justify-content: space-between;
@@ -295,7 +288,6 @@ export function renderMapHtml({
           }).join('')}</tbody>
         </table></div>` : '<p style="margin-bottom: 0; font-size: 0.85rem;">No hulls identified.</p>'}
       </details>` : ''}
-      <div id="mapinfo">Loading tracks...</div>
       <div id="map"></div>
       </div>
     </div>
@@ -324,21 +316,52 @@ export function renderMapHtml({
         button.addEventListener('click', () => highlightListedHull(button.dataset.hullId));
       });
 
+      const movablePanel = document.querySelector('.map-overlay');
+      const panelHandle = movablePanel?.querySelector('summary');
+      if (movablePanel && panelHandle) {
+        let dragStart = null;
+        let dragged = false;
+        panelHandle.addEventListener('pointerdown', event => {
+          if (event.button !== 0) return;
+          dragStart = { x: event.clientX, y: event.clientY, left: movablePanel.offsetLeft, top: movablePanel.offsetTop };
+          dragged = false;
+          panelHandle.setPointerCapture(event.pointerId);
+        });
+        panelHandle.addEventListener('pointermove', event => {
+          if (!dragStart) return;
+          const dx = event.clientX - dragStart.x;
+          const dy = event.clientY - dragStart.y;
+          if (!dragged && Math.hypot(dx, dy) < 4) return;
+          dragged = true;
+          event.preventDefault();
+          const stage = movablePanel.parentElement;
+          movablePanel.style.right = 'auto';
+          movablePanel.style.left = Math.max(0, Math.min(stage.clientWidth - movablePanel.offsetWidth, dragStart.left + dx)) + 'px';
+          movablePanel.style.top = Math.max(0, Math.min(stage.clientHeight - 36, dragStart.top + dy)) + 'px';
+        });
+        const finishPanelDrag = () => {
+          if (dragged) {
+            panelHandle.addEventListener('click', event => {
+              event.preventDefault();
+              event.stopPropagation();
+            }, { capture: true, once: true });
+          }
+          dragStart = null;
+        };
+        panelHandle.addEventListener('pointerup', finishPanelDrag);
+        panelHandle.addEventListener('pointercancel', finishPanelDrag);
+      }
+
       const colors = ['red', 'green', 'yellow'];
       let color = 0;
       layers.forEach(layerFile => {
         if (layerFile && layerFile !== 'null') {
           const colorToUse = colors[color] || 'blue';
           const layerLabel = layerFile.indexOf('hull_') === 0 ? 'hull data' : 'track data';
-          document.getElementById('mapinfo').textContent = 'Reading ' + layerLabel + ' from file…';
           color++;
           fetch('/geojson/' + layerFile).then(function (response) {
             return response.json();
           }).then(geojsonJSON => {
-            const mapinfoEl = document.getElementById('mapinfo');
-            let header = 'Loaded ' + (geojsonJSON.features ? geojsonJSON.features.length : 0) + ' tracks/features.';
-            mapinfoEl.innerHTML = header;
-
             var defaultStyle = { color: colorToUse, weight: 2, fillOpacity: 0.2 };
             var highlightStyle = { color: "#ff0000", weight: 5, fillOpacity: 0.7 };
             let highlightedLayer = null;
@@ -386,7 +409,6 @@ export function renderMapHtml({
             }
           }).catch(function (error) {
             console.error("Error loading geojson layer:", error);
-            document.getElementById('mapinfo').textContent = 'Unable to read map data: ' + error.message;
           });
         }
       });
