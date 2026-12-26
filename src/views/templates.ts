@@ -190,9 +190,28 @@ export function renderMapHtml({
         margin: 0 auto;
       }
       #mapinfo {
-        margin-bottom: 12px;
+        position: absolute;
+        z-index: 900;
+        right: 12px;
+        top: 10px;
+        margin: 0;
         font-weight: 600;
         color: var(--text-main);
+      }
+      .map-stage { position: relative; }
+      .map-overlay {
+        position: absolute;
+        z-index: 1000;
+        top: 12px;
+        left: 12px;
+        width: max-content;
+        max-width: calc(100% - 24px);
+        max-height: min(65vh, 560px);
+        overflow: auto;
+        margin: 0;
+        padding: 10px 12px;
+        background: var(--card-bg);
+        box-shadow: var(--shadow-lg);
       }
       #map {
         height: 82vh;
@@ -256,7 +275,8 @@ export function renderMapHtml({
         <a href="${escapeHtml(statsUrl)}" class="btn btn-secondary">View Stats</a>
       </div>
       ${rateLimitNotice}
-      ${hullSummaries ? `<details class="card" style="margin-bottom: 14px;">
+      <div class="map-stage">
+      ${hullSummaries ? `<details class="card map-overlay">
         <summary style="cursor: pointer; font-weight: 600;">Tracks included: ${trackCount ?? 0} · Hulls identified (${hullCount ?? hullSummaries.length})</summary>
         ${hullSummaries.length ? `<div class="hull-table-wrap"><table class="hull-table">
           <thead><tr><th>Hull</th><th>sq mi</th><th>Tracks</th><th>mi</th><th>Links</th></tr></thead>
@@ -277,6 +297,7 @@ export function renderMapHtml({
       </details>` : ''}
       <div id="mapinfo">Loading tracks...</div>
       <div id="map"></div>
+      </div>
     </div>
     <script>
       const layers = ${serializedLayers};
