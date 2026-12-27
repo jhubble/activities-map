@@ -293,7 +293,7 @@ export class StravaService {
 				latlngList.data.map((latlng: [number, number]) => `${latlng[1]},${latlng[0]},0`).join(' ');
 
 			const trackTitle = `${activity.name} (${activity.type}) ${(activity.start_date_local || '').replace(/T.*$/, '')}`;
-			return printKml.placemark(trackTitle, coordinates || '');
+			return printKml.placemark(trackTitle, coordinates || '', activity.id);
 		}
 
 		return "";

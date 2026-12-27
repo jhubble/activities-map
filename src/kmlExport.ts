@@ -5,10 +5,11 @@ const escapeXml = (value: unknown): string => String(value)
 	.replace(/"/g, '&quot;')
 	.replace(/'/g, '&apos;');
 
-export const placemark = (name: string, coordinates: string): string => {
+export const placemark = (name: string, coordinates: string, activityId?: number | string): string => {
 	return `
       <Placemark>
 	        <name>${escapeXml(name)}</name>
+                ${activityId === undefined ? '' : `<ExtendedData><Data name="activity_id"><value>${escapeXml(activityId)}</value></Data></ExtendedData>`}
                 <open>1</open>
                 <styleUrl>#theStyle</styleUrl>
                 <LineString><tessellate>1</tessellate>

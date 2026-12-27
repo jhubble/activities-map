@@ -396,7 +396,7 @@ export function renderMapHtml({
             return response.json();
           }).then(geojsonJSON => {
             var defaultStyle = { color: colorToUse, weight: 2, fillOpacity: 0.2 };
-            var highlightStyle = { color: "#ff0000", weight: 5, fillOpacity: 0.7 };
+            var highlightStyle = { color: "#ffe600", weight: 8, opacity: 1, fillColor: "#ff4d00", fillOpacity: 0.75, dashArray: "10 6" };
             let highlightedLayer = null;
 
             function highlightFeature(e) {
@@ -430,7 +430,11 @@ export function renderMapHtml({
                   hullLayersById.set(String(feature.properties.id), layer);
                 }
                 if (feature.properties && feature.properties.name) {
-                  layer.bindPopup(feature.properties.name);
+                  const activityId = feature.properties.activity_id;
+                  const popupContent = activityId !== undefined && activityId !== null
+                    ? '<a href="https://www.strava.com/activities/' + encodeURIComponent(String(activityId)) + '" target="_blank" rel="noopener noreferrer">' + String(feature.properties.name).replace(/[&<>\"']/g, function (character) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]; }) + '</a>'
+                    : String(feature.properties.name);
+                  layer.bindPopup(popupContent);
                 }
                 layer.setStyle(defaultStyle);
                 layer.on({ click: highlightFeature });
